@@ -1,0 +1,6 @@
+parking
+run_tests
+*.exe
+*.o
+data_files/
+test_data/
