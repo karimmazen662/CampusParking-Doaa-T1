@@ -21,7 +21,10 @@ string Controller::cleanPlate(string plate) {
     for (int i = 0; i < (int)plate.size(); i++) {
         if (plate[i] == ' ' && result[result.size() - 1] == ' ')
             continue;                          // no double spaces
-        result += toupper(plate[i]);
+        if (plate[i] >= 'a' && plate[i] <= 'z')
+            result += (char)(plate[i] - 'a' + 'A');      // small letter -> capital letter
+        else
+            result += plate[i];
     }
     return result;
 }
