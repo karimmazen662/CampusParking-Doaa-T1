@@ -1,3 +1,4 @@
+#define _CRT_SECURE_NO_WARNINGS     // Visual Studio: allow localtime() and gmtime()
 #include "Clock.h"
 #include <ctime>
 
