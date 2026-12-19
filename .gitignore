@@ -1,6 +1,26 @@
+# Compiled programs
 parking
 run_tests
 *.exe
 *.o
+*.obj
+*.out
+
+# Data created when the program or the tests run
 data_files/
 test_data/
+
+# Visual Studio
+.vs/
+*.sln
+*.vcxproj*
+Debug/
+Release/
+x64/
+
+# Editors and system files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
