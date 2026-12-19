@@ -96,6 +96,7 @@ public:
 class GateController : public Controller {
 private:
     bool hasValidPermit(string plate, string& reason, int& zoneId);
+    bool isInside(string plate, int& zoneId);
 public:
     GateController(Database* db) : Controller(db) {}
     bool checkAccess(User* officer, string plate, string gate, bool goingIn);
@@ -116,6 +117,7 @@ class FineController : public Controller {
 private:
     PaymentMethod* payment;
     bool markPaid(Fine* fine, string receipt, int recordedBy);
+    void liftSevereSuspension(Fine* cancelled);
 public:
     FineController(Database* db, PaymentMethod* payment) : Controller(db), payment(payment) {}
 

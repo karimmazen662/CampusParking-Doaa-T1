@@ -5,7 +5,8 @@
 string Controller::clean(string text) {
     string result = "";
     for (int i = 0; i < (int)text.size(); i++) {
-        if (text[i] == ',') result += ' ';     // ',' separates the values in the CSV files
+        if (text[i] == ',' || text[i] == '\n' || text[i] == '\r')
+            result += ' ';                     // ',' and line breaks would break the CSV files
         else result += text[i];
     }
     int start = 0;
@@ -42,7 +43,8 @@ int SimulatedPayment::receiptCount = 0;
 string SimulatedPayment::pay(double amount) {
     if (amount < 0) return "";
     receiptCount++;
-    return "SIM-" + to_string(receiptCount);
+    // the time is part of the number, so it is not repeated after the program is started again
+    return "SIM-" + to_string(Clock::now()) + "-" + to_string(receiptCount);
 }
 
 // ===================== FR1: log in =====================

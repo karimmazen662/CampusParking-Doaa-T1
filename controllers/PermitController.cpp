@@ -14,6 +14,9 @@ bool PermitController::requestPermit(User* user, int vehicleId, string type, int
     if (user->getZoneType() == "")
         return failure("Access denied");
 
+    if (type != "Semester" && type != "Annual")
+        return failure("Permit type must be Semester or Annual");
+
     Vehicle* vehicle = db->findVehicle(vehicleId);
     if (vehicle == NULL || vehicle->getOwnerId() != user->getId())
         return failure("Please choose one of your vehicles");
