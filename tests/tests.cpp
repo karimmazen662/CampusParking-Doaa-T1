@@ -256,6 +256,78 @@ void testAdmin() {
     check(db.auditLog.size() > 0, "AT-FR10-07 changes are saved in the audit log");
 }
 
+
+// ===================== extra tests for the fixes =====================
+void testExtra() {
+    cout << "\nExtra - edge cases\n";
+    Database db("");
+    db.loadDemoData();
+    SimulatedPayment payment;
+    VehicleController vehicles(&db);
+    PermitController permits(&db, &payment);
+    GateController gate(&db);
+    FineController fines(&db, &payment);
+    VisitorController visitors(&db);
+    User* student = db.findUserByEmail("student1@uni.edu");
+    User* staff = db.findUserByEmail("staff1@uni.edu");
+    User* admin = db.findUserByEmail("parking@uni.edu");
+    User* officer = db.findUserByEmail("officer@uni.edu");
+    int zoneId = db.findZoneByName("Zone B")->getId();
+
+    // permit type
+    vehicles.addVehicle(student, "EXT 100", "Kia", "Rio", "Red");
+    int car = vehicles.getLastId();
+    check(!permits.requestPermit(student, car, "Weekly", zoneId, true), "EX-01 wrong permit type refused");
+    permits.requestPermit(student, car, "Semester", zoneId, true);
+    int permitId = permits.getLastId();
+    permits.approve(admin, permitId);
+
+    // double entry / double exit
+    int free0 = db.findZone(zoneId)->getFreeSpaces();
+    gate.checkAccess(officer, "EXT 100", "G1", true);
+    gate.checkAccess(officer, "EXT 100", "G1", true);
+    check(gate.getMessage().find("already inside") != string::npos, "EX-02 second entry is refused");
+    check(db.findZone(zoneId)->getFreeSpaces() == free0 - 1, "EX-03 second entry takes no space");
+    gate.checkAccess(officer, "EXT 100", "G1", false);
+    gate.checkAccess(officer, "EXT 100", "G1", false);
+    check(db.findZone(zoneId)->getFreeSpaces() == free0, "EX-04 second exit frees no space");
+
+    // exception in a full zone, then exit
+    db.findZone(zoneId)->setFreeSpaces(0);
+    gate.checkAccess(officer, "EXT 100", "G1", true);
+    int logId = gate.getLastId();
+    check(gate.getMessage().find("full") != string::npos, "EX-05 full zone denies");
+    gate.overrideDecision(officer, logId, "Director car");
+    gate.checkAccess(officer, "EXT 100", "G1", false);
+    check(db.findZone(zoneId)->getFreeSpaces() == 0, "EX-06 exit after exception in full zone frees no space");
+    db.findZone(zoneId)->setFreeSpaces(free0);
+
+    // accepted appeal of a severe violation lifts the suspension
+    fines.recordViolation(officer, "EXT 100", 4, "Zone B", "");
+    int severeFine = db.fines.size();
+    check(db.findPermit(permitId)->getStatus() == "Suspended", "EX-07 severe violation suspends the permit");
+    fines.submitAppeal(student, severeFine, "I have a disabled card");
+    fines.decideAppeal(admin, fines.getLastId(), true, "Card checked");
+    check(db.findPermit(permitId)->getStatus() == "Active", "EX-08 accepted severe appeal gives the permit back");
+
+    // renamed visitor zone
+    db.findZoneByName("Zone V")->getId();
+    for (int i = 0; i < (int)db.zones.size(); i++)
+        if (db.zones[i].getAllowedType() == "Visitor") {
+            Zone z(db.zones[i].getId(), "Visitors", db.zones[i].getCapacity(), "Visitor");
+            db.zones[i] = z;
+        }
+    int t = Clock::today();
+    check(visitors.requestPass(staff, "Ali", "VIS 9", "0100", t, t), "EX-09 visitor pass works after the zone is renamed");
+
+    // text cleaning
+    check(Controller::clean("a,b\nc\r") == "a b c", "EX-10 commas and line breaks removed");
+    check(User::hashPassword("pass123") == User::hashPassword("pass123") && User::hashPassword("a") != User::hashPassword("b"),
+          "EX-11 password hash is stable");
+    string r1 = payment.pay(10), r2 = payment.pay(10);
+    check(r1 != r2, "EX-12 receipt numbers are different");
+}
+
 // ===================== saving to files =====================
 void testSaveAndLoad() {
     cout << "\nData persistence\n";
@@ -291,6 +363,7 @@ int main() {
     testVisitors();
     testFines();
     testAdmin();
+    testExtra();
     testSaveAndLoad();
     cout << "\n" << passed << " passed, " << failed << " failed\n";
     return 0;
