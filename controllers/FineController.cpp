@@ -115,6 +115,25 @@ bool FineController::recordCashPayment(User* finance, int fineId, string receipt
     return markPaid(fine, receipt, finance->getId());
 }
 
+// If the cancelled fine was for a severe violation and the user has no other severe fine, the permits are freed.
+void FineController::liftSevereSuspension(Fine* cancelled) {
+    Violation* v = db->findViolation(cancelled->getViolationId());
+    if (v == NULL || !db->fineRules[v->getType()].severe)
+        return;
+    int ownerId = cancelled->getOwnerId();
+    for (int i = 0; i < (int)db->fines.size(); i++) {
+        Fine& f = db->fines[i];
+        if (f.getOwnerId() != ownerId || f.getStatus() == "Cancelled") continue;
+        Violation* other = db->findViolation(f.getViolationId());
+        if (other != NULL && db->fineRules[other->getType()].severe)
+            return;                        // another severe violation still counts
+    }
+    for (int i = 0; i < (int)db->permits.size(); i++)
+        if (db->permits[i].getOwnerId() == ownerId && db->permits[i].isSuspendedForSevere())
+            db->permits[i].liftSevereSuspension();
+    db->notify(to_string(ownerId), "The severe-violation suspension of your permit was lifted");
+}
+
 // ===================== FR9: appeals =====================
 bool FineController::submitAppeal(User* user, int fineId, string reason) {
     Fine* fine = db->findFine(fineId);
@@ -150,8 +169,12 @@ bool FineController::decideAppeal(User* admin, int appealId, bool accept, string
 
     Fine* fine = db->findFine(appeal->getFineId());
     appeal->decide(accept, note);
-    if (accept) fine->cancel();
-    else fine->backToUnpaid();
+    if (accept) {
+        fine->cancel();
+        liftSevereSuspension(fine);        // BR12: a cancelled severe violation no longer suspends the permit
+    } else {
+        fine->backToUnpaid();
+    }
     updateSuspensions(fine->getOwnerId());
     db->notify(to_string(fine->getOwnerId()), "Your appeal #" + to_string(appealId) + " was " +
                appeal->getStatus() + ": " + note);

@@ -40,6 +40,22 @@ bool GateController::hasValidPermit(string plate, string& reason, int& zoneId) {
     return false;
 }
 
+// Is the car inside now? (its last allowed entry has no exit after it)
+bool GateController::isInside(string plate, int& zoneId) {
+    zoneId = 0;
+    for (int i = (int)db->accessLogs.size() - 1; i >= 0; i--) {
+        AccessLog& l = db->accessLogs[i];
+        if (l.getPlate() != plate) continue;
+        if (l.isGoingIn() && !l.isAllowed()) continue;     // a denied entry changes nothing
+        if (l.isGoingIn()) {
+            zoneId = l.getZoneId();
+            return true;
+        }
+        return false;                                       // the last real movement was an exit
+    }
+    return false;
+}
+
 bool GateController::checkAccess(User* officer, string plate, string gate, bool goingIn) {
     if (officer->getRole() != "Security Officer")
         return failure("Access denied");
@@ -54,15 +70,10 @@ bool GateController::checkAccess(User* officer, string plate, string gate, bool 
     // FR5: exit is always allowed
     if (!goingIn) {
         int zoneId = 0;
-        for (int i = (int)db->accessLogs.size() - 1; i >= 0; i--) {     // the zone the car went into
-            AccessLog& l = db->accessLogs[i];
-            if (l.getPlate() == plate && l.isGoingIn() && l.isAllowed()) {
-                zoneId = l.getZoneId();
-                break;
-            }
-        }
+        bool inside = isInside(plate, zoneId);      // only a car that is inside frees a space
         Zone* zone = db->findZone(zoneId);
-        if (zone != NULL) zone->carExited();
+        if (inside && zone != NULL) zone->carExited();
+        else zoneId = 0;
         db->accessLogs.push_back(AccessLog(logId, plate, gate, false, true, "Exit allowed", officer->getId(), zoneId));
         db->save();
         return success("ALLOW - Exit allowed", logId);
@@ -70,6 +81,12 @@ bool GateController::checkAccess(User* officer, string plate, string gate, bool 
 
     string reason;
     int zoneId;
+    int insideZone = 0;
+    if (isInside(plate, insideZone)) {                              // the car didn't go out yet
+        db->accessLogs.push_back(AccessLog(logId, plate, gate, true, false, "Vehicle is already inside", officer->getId(), 0));
+        db->save();
+        return success("DENY - Vehicle is already inside", logId);
+    }
     bool allowed = hasValidPermit(plate, reason, zoneId);
     Zone* zone = db->findZone(zoneId);
     if (allowed && zone != NULL && zone->isFull()) {               // BR6
@@ -101,6 +118,8 @@ bool GateController::overrideDecision(User* officer, int logId, string reason) {
     Zone* zone = db->findZone(log->getZoneId());
     if (zone != NULL && !zone->isFull())
         zone->carEntered();
+    else
+        log->clearZone();       // no space was taken, so the exit must not free one
     db->addAudit(officer->getId(), "Gate Override", log->getPlate() + ": " + reason);
     db->save();
     return success("Exception allowed for " + log->getPlate() + " (saved with your id)", logId);

@@ -2,6 +2,12 @@
 #include "../models/Clock.h"
 
 // ===================== FR7: visitor passes =====================
+static string passZoneName(Database* db, int zoneId) {
+    Zone* zone = db->findZone(zoneId);
+    if (zone == NULL) return "visitor zone";
+    return zone->getName();
+}
+
 bool VisitorController::requestPass(User* host, string visitorName, string plate, string contact,
                                     int startDay, int endDay) {
     if (host->getRole() != "Faculty/Staff")              // students can't host visitors
@@ -25,7 +31,12 @@ bool VisitorController::requestPass(User* host, string visitorName, string plate
     if (requestsToday >= 3)
         return failure("Daily limit reached (3 visitor passes per day)");
 
-    Zone* zone = db->findZoneByName("Zone V");
+    Zone* zone = NULL;                                    // the first zone made for visitors
+    for (int i = 0; i < (int)db->zones.size(); i++)
+        if (db->zones[i].getAllowedType() == "Visitor") {
+            zone = &db->zones[i];
+            break;
+        }
     if (zone == NULL)
         return failure("There is no visitor zone");
 
@@ -45,7 +56,8 @@ bool VisitorController::decidePass(User* admin, int passId, bool approve) {
     if (approve) {
         pass->approve();
         db->notify(pass->getContact(), "Your visitor pass: " + Clock::dateText(pass->getStartDate()) + " to " +
-                   Clock::dateText(pass->getEndDate()) + ", Zone V. QR: " + pass->getQrCode());
+                   Clock::dateText(pass->getEndDate()) + ", " + passZoneName(db, pass->getZoneId()) +
+                   ". QR: " + pass->getQrCode());
     } else {
         pass->reject();
     }
