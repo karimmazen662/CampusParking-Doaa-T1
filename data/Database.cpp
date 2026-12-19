@@ -168,8 +168,30 @@ vector<string> Database::split(string line) {
     return parts;
 }
 
+void Database::clearAll() {
+    for (int i = 0; i < (int)users.size(); i++) delete users[i];
+    users.clear(); vehicles.clear(); zones.clear(); payments.clear(); permits.clear();
+    visitorPasses.clear(); accessLogs.clear(); violations.clear(); fines.clear(); appeals.clear();
+    auditLog.clear(); notifications.clear(); fees.clear();
+    for (int i = 0; i < Violation::TYPES; i++) { fineRules[i].amount = 0; fineRules[i].severe = false; }
+}
+
+// A damaged file or an empty users file counts as "no saved data": the program starts from the demo data.
 bool Database::load() {
     if (folder == "") return false;
+    try {
+        if (!loadFiles() || users.empty()) {
+            clearAll();
+            return false;
+        }
+    } catch (...) {
+        clearAll();
+        return false;
+    }
+    return true;
+}
+
+bool Database::loadFiles() {
     ifstream file((folder + "/users.csv").c_str());
     if (!file) return false;            // first run: no files yet
 

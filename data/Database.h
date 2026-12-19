@@ -15,6 +15,8 @@ private:
 
     static vector<string> split(string line);     // "a,b,c" -> {"a","b","c"}
     static string noCommas(string text);
+    bool loadFiles();         // the real loading (may throw if a file is damaged)
+    void clearAll();
 
 public:
     vector<User*> users;      // pointers, so each user keeps its real class (polymorphism)
