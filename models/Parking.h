@@ -141,6 +141,7 @@ public:
     void reject(string reason);
     void suspend(bool severe);
     void reactivate();
+    void liftSevereSuspension();   // the administrator accepted the appeal of the severe violation
     void checkExpiry();
     bool isValidToday() const;
     bool isOpen() const;     // BR3: pending, active or suspended
@@ -217,6 +218,7 @@ public:
     string getOverrideReason() const { return overrideReason; }
 
     void applyOverride(string why);
+    void clearZone() { zoneId = 0; }      // used when an exception did not take a space
     void setSavedData(long long t, bool over, string why);
 };
 

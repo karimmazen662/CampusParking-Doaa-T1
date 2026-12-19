@@ -82,6 +82,11 @@ void Permit::reactivate() {
         status = "Active";
 }
 
+void Permit::liftSevereSuspension() {
+    suspendedForSevere = false;
+    if (status == "Suspended") status = "Active";
+}
+
 void Permit::checkExpiry() {
     if ((status == "Active" || status == "Suspended") && Clock::today() > expiryDate)
         status = "Expired";

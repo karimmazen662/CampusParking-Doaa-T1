@@ -7,9 +7,9 @@ User::User(int id, string name, string email, string password)
 
 // A simple hash so the real password is not saved in the file.
 string User::hashPassword(string pass) {
-    unsigned long hash = 5381;
+    unsigned long long hash = 5381;          // 64 bits on every system (unsigned long is 32 bits on Windows)
     for (int i = 0; i < (int)pass.size(); i++)
-        hash = hash * 33 + pass[i];
+        hash = hash * 33 + (unsigned char)pass[i];
     return to_string(hash);
 }
 
